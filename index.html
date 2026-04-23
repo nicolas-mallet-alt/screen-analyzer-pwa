@@ -54,6 +54,7 @@
             <option value="trading">📊 Graphique trading</option>
             <option value="ocr">📖 Lecture de texte</option>
             <option value="people">👤 Détection personnes</option>
+            <option value="gaming">🎮 Jeux vidéo</option>
         </select>
     </div>
     <div class="results">
@@ -75,7 +76,7 @@
         <p style="margin-top: 20px;">🔄 Analyse en cours...</p>
     </div>
     <script>
-        const MODES={general:"Décris ce que tu vois en détail.",trading:"Analyse ce graphique de trading:\n1. Tendance?\n2. Niveaux clés?\n3. Patterns?\n4. Recommandation: ACHAT, VENTE ou ATTENDRE?",ocr:"Lis tout le texte visible.",people:"Y a-t-il des personnes? Combien?"};
+        const MODES={general:"Décris ce que tu vois en détail.",trading:"Analyse ce graphique de trading:\n1. Tendance?\n2. Niveaux clés?\n3. Patterns?\n4. Recommandation: ACHAT, VENTE ou ATTENDRE?",ocr:"Lis tout le texte visible.",people:"Y a-t-il des personnes? Combien?",gaming:"Analyse cette capture de jeu vidéo:\n1. Quel jeu est-ce? (titre, genre)\n2. Que se passe-t-il dans la scène (niveau, situation, ennemis)?\n3. État du joueur (vie, score, munitions, objectifs visibles)?\n4. Conseils ou stratégie pour progresser?"};
         let state={stream:null,apiKey:localStorage.getItem('apiKey')||'',results:JSON.parse(localStorage.getItem('results')||'[]')};
         const $=id=>document.getElementById(id);
         $('startBtn').onclick=async()=>{try{state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('video').srcObject=state.stream;$('startBtn').style.display='none';$('stopBtn').style.display='block';$('captureBtn').disabled=false;$('statusOverlay').classList.add('hidden');}catch(e){alert('❌ '+e.message);}};
@@ -89,22 +90,3 @@
     </script>
 </body>
 </html>
-```
-
-5. **Scroll tout en bas**
-6. **Clique sur le bouton vert "Commit changes"**
-7. **Dans la popup, clique encore sur "Commit changes"**
-
-### **3. Attends 30 secondes** ⏳
-
-Netlify va automatiquement détecter le changement et redéployer ton site !
-
-### **4. Vérifie le déploiement**
-
-Retourne sur ta page Netlify (où tu étais). Tu devrais voir un nouveau déploiement apparaître dans quelques secondes avec le statut "Building" puis "Published".
-
-### **5. Teste ton app !**
-
-Une fois "Published", va sur :
-```
-https://eclectic-platypus-c7f422.netlify.app
