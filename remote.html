@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>📡 Remote Control</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #000; color: #fff; min-height: 100vh; }
+        .header { background: #1C1C1E; padding: 15px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #38383A; }
+        .header a { color: #007AFF; text-decoration: none; font-size: 22px; line-height: 1; }
+        .header h1 { font-size: 20px; font-weight: 600; flex: 1; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #8E8E93; flex-shrink: 0; transition: background 0.3s; }
+        .status-dot.connected { background: #34C759; animation: pulse 1.5s ease-in-out infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+        .section { padding: 20px; border-bottom: 1px solid #38383A; }
+        .section-title { font-size: 13px; color: #8E8E93; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .room-display { text-align: center; font-size: 36px; font-weight: bold; letter-spacing: 12px; font-family: monospace; color: #007AFF; padding: 12px; }
+        .input { width: 100%; padding: 14px; background: rgba(255,255,255,0.08); border: 1px solid #38383A; border-radius: 12px; color: #fff; font-size: 22px; text-align: center; letter-spacing: 8px; font-family: monospace; text-transform: uppercase; }
+        .input::placeholder { color: #555; letter-spacing: 4px; font-size: 18px; }
+        .btn { padding: 15px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; margin: 6px 0; transition: opacity 0.15s; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn:active:not(:disabled) { opacity: 0.8; }
+        .btn-primary { background: #007AFF; color: white; }
+        .btn-success { background: #34C759; color: white; font-size: 18px; padding: 18px; }
+        .btn-outline { background: rgba(255,255,255,0.08); color: white; border: 1px solid #38383A; }
+        .btn-danger-outline { background: rgba(255,59,48,0.15); color: #FF3B30; border: 1px solid rgba(255,59,48,0.3); }
+        .select { width: 100%; padding: 13px; background: rgba(255,255,255,0.08); border: 1px solid #38383A; border-radius: 12px; color: #fff; font-size: 15px; margin: 6px 0; }
+        .status-bar { padding: 11px 15px; border-radius: 10px; font-size: 13px; text-align: center; background: #1C1C1E; border: 1px solid #38383A; color: #8E8E93; transition: all 0.3s; margin-bottom: 16px; }
+        .status-bar.connected { background: #0a2a0a; border-color: #1a4a1a; color: #34C759; }
+        .status-bar.error { background: #2a0a0a; border-color: #4a1a1a; color: #FF3B30; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .result-card { background: #1C1C1E; border: 1px solid #38383A; border-radius: 12px; padding: 15px; margin: 10px 0; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: #34C759; color: #000; margin-bottom: 8px; }
+        .results-area { padding: 20px; max-height: 450px; overflow-y: auto; }
+        .empty-state { text-align: center; color: #8E8E93; padding: 40px 20px; font-size: 15px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <a href="/" title="Retour">←</a>
+        <h1>📡 Télécommande</h1>
+        <div id="statusDot" class="status-dot"></div>
+    </div>
+
+    <div id="connectSection" class="section">
+        <p class="section-title">Code de session</p>
+        <input type="text" id="roomInput" class="input" placeholder="ABC123" maxlength="6" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button id="connectBtn" class="btn btn-primary" style="margin-top:14px;">🔗 Connecter</button>
+    </div>
+
+    <div id="controlSection" style="display:none;">
+        <div class="section">
+            <div id="statusBar" class="status-bar">🔄 Connexion en cours...</div>
+            <select id="modeSelect" class="select">
+                <option value="general">💬 Description générale</option>
+                <option value="trading">📊 Graphique trading</option>
+                <option value="ocr">📖 Lecture de texte</option>
+                <option value="people">👤 Détection personnes</option>
+            </select>
+            <button id="analyzeBtn" class="btn btn-success">📸 Analyser</button>
+            <div class="grid-2" style="margin-top:4px;">
+                <button id="startCamBtn" class="btn btn-outline">▶️ Démarrer</button>
+                <button id="stopCamBtn" class="btn btn-danger-outline">⏹️ Arrêter</button>
+            </div>
+        </div>
+
+        <div class="results-area">
+            <p class="section-title" style="padding-bottom:4px;">Résultats reçus</p>
+            <div id="resultsArea">
+                <div class="empty-state">En attente de la première analyse...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const params=new URLSearchParams(location.search);
+        const prefilledRoom=params.get('room');
+        const $=id=>document.getElementById(id);
+        let cmdTopic,resTopic,resSource;
+
+        if(prefilledRoom){
+            $('roomInput').value=prefilledRoom.toUpperCase();
+        }
+
+        $('connectBtn').onclick=()=>{
+            const code=$('roomInput').value.trim().toUpperCase();
+            if(code.length<4){alert('Code invalide (min. 4 caractères)');return;}
+            cmdTopic='sap-cmd-'+code.toLowerCase();
+            resTopic='sap-res-'+code.toLowerCase();
+            $('connectSection').style.display='none';
+            $('controlSection').style.display='block';
+            subscribeResults();
+        };
+
+        $('roomInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('connectBtn').click();});
+
+        function subscribeResults(){
+            $('statusBar').textContent='🔄 Connexion...';
+            $('statusBar').className='status-bar';
+            if(resSource){resSource.close();}
+            resSource=new EventSource('https://ntfy.sh/'+resTopic+'/sse');
+            resSource.onopen=()=>{
+                $('statusBar').textContent='🟢 Connecté — en attente d\'analyse';
+                $('statusBar').className='status-bar connected';
+                $('statusDot').className='status-dot connected';
+            };
+            resSource.onmessage=e=>{
+                try{
+                    const {message}=JSON.parse(e.data);
+                    const res=JSON.parse(message);
+                    addResult(res);
+                    $('statusBar').textContent='🟢 Résultat reçu';
+                }catch(err){}
+            };
+            resSource.onerror=()=>{
+                $('statusBar').textContent='🔴 Reconnexion...';
+                $('statusBar').className='status-bar error';
+                $('statusDot').className='status-dot';
+            };
+        }
+
+        async function sendCmd(cmd){
+            try{
+                $('statusBar').textContent='📤 Commande envoyée...';
+                await fetch('https://ntfy.sh/'+cmdTopic,{method:'POST',body:cmd});
+            }catch(e){alert('Erreur réseau: '+e.message);}
+        }
+
+        $('analyzeBtn').onclick=async()=>{
+            await sendCmd('mode:'+$('modeSelect').value);
+            setTimeout(()=>sendCmd('capture'),250);
+        };
+        $('startCamBtn').onclick=()=>sendCmd('start');
+        $('stopCamBtn').onclick=()=>sendCmd('stop');
+        $('modeSelect').onchange=()=>sendCmd('mode:'+$('modeSelect').value);
+
+        function addResult(res){
+            const area=$('resultsArea');
+            const empty=area.querySelector('.empty-state');
+            if(empty)area.innerHTML='';
+            const card=document.createElement('div');
+            card.className='result-card';
+            card.innerHTML=`<span class="badge">📱 Nouveau</span><div style="font-size:12px;color:#8E8E93;margin-bottom:8px;">⏰ ${escHtml(res.t)}</div><div style="line-height:1.6;white-space:pre-wrap;">${escHtml(res.m)}</div>`;
+            area.insertBefore(card,area.firstChild);
+            setTimeout(()=>card.querySelector('.badge').remove(),3000);
+        }
+
+        function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    </script>
+</body>
+</html>
